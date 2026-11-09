@@ -18,6 +18,7 @@ Bias-Free Dataset of Food Delivery App Reviews with Data Poisoning Attacks
 
 ```bash
 uv sync
+uv run python -m korean_review_agent.prepare_db 
 ```
 
 ## 진행 상황

@@ -7,7 +7,7 @@ import sqlite3
 
 import pandas as pd 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CSV_PATH = PROJECT_ROOT / "data/raw/Reviews Written in Korean.csv"
 DB_PATH = PROJECT_ROOT / "data/processed/reviews.db"
 
