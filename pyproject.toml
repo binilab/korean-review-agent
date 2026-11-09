@@ -1,0 +1,14 @@
+[project]
+name = "korean-review-agent"
+version = "0.1.0"
+description = "배달앱 리뷰 기반 사장님용 리뷰 분석 Agent (RAG + Tool Calling)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=3.1.1",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+]
