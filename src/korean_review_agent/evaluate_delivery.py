@@ -1,11 +1,16 @@
 """배달 별점과 본문 키워드 기준을 고정된 리뷰 50건에서 비교한다."""
 
 import argparse
+from contextlib import closing
 import csv
 import json
 import re
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
+
+from korean_review_agent.delivery_complaints import find_complaints
+from korean_review_agent.prepare_db import DB_PATH
 
 EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"
 DELIVERY_WORDS = re.compile(r"배달|배송|기사님")
@@ -42,6 +47,23 @@ def load_sample() -> list[Review]:
     if len(sample) != 50 or lower_scores != 25 or higher_scores != 25:
         raise ValueError("비교 표본은 배달 별점 1~3점 25건과 4~5점 25건이어야 합니다.")
     return sample
+
+
+def load_holdout_sample(db_path: Path) -> list[Review]:
+    ids = read_rows(EVAL_DIR / "delivery_holdout_ids.csv").keys()
+    placeholders = ", ".join("?" for _ in ids)
+    with closing(sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)) as db:
+        rows = db.execute(
+            f"SELECT review_id, review, delivery FROM reviews WHERE review_id IN ({placeholders})",
+            tuple(ids),
+        )
+        reviews = {review_id: (review, score) for review_id, review, score in rows}
+    if len(ids) != 24 or reviews.keys() != ids:
+        raise ValueError("DB에서 검수 표본 24건을 모두 찾을 수 있어야 합니다.")
+    scores = [score for _, score in reviews.values()]
+    if any(score not in (1, 2, 3, 4, 5) for score in scores) or sum(score <= 3 for score in scores) != 12:
+        raise ValueError("검수 표본은 별점 1~3점과 4~5점에서 각각 12건이어야 합니다.")
+    return [Review(review_id, reviews[review_id][0], int(reviews[review_id][1])) for review_id in ids]
 
 
 def load_reference(sample: list[Review], path: Path, *, human: bool) -> dict[int, bool]:
@@ -125,15 +147,31 @@ def compare_baselines(sample: list[Review], reference: dict[int, bool]) -> dict[
     }
 
 
+def compare_reviewed_findings(sample: list[Review], reference: dict[int, bool]) -> dict[str, object]:
+    confirmed = set()
+    pending = set()
+    for review in sample:
+        findings = find_complaints(review.text)
+        if any(not finding.needs_review for finding in findings):
+            confirmed.add(review.review_id)
+        elif findings:
+            pending.add(review.review_id)
+    return {**compare_flags(confirmed, reference), "pending_review_ids": sorted(pending)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="별점과 키워드로 배달 불만 후보를 비교합니다.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--review-sheet", type=Path, help="별점과 AI 라벨을 가린 검수표를 새로 만듭니다.")
     mode.add_argument("--human-labels", type=Path, help="검수가 끝난 표의 0·1 라벨로 비교합니다.")
     mode.add_argument("--reviewed-labels", type=Path, help="AI 원문 검수와 사용자 판정을 기록한 라벨로 비교합니다.")
+    parser.add_argument("--holdout", action="store_true", help="새로 고정한 검수 표본 24건을 사용합니다.")
+    parser.add_argument("--db", type=Path, default=DB_PATH, help="24건 검수에 사용할 SQLite 파일")
     args = parser.parse_args()
+    if args.holdout and not (args.review_sheet or args.human_labels):
+        parser.error("--holdout에는 --review-sheet 또는 --human-labels가 필요합니다.")
     try:
-        sample = load_sample()
+        sample = load_holdout_sample(args.db) if args.holdout else load_sample()
         if args.review_sheet:
             write_review_sheet(args.review_sheet, sample)
             print(f"검수표 {len(sample)}건을 저장했습니다: {args.review_sheet}")
@@ -149,10 +187,12 @@ def main() -> None:
             path = args.human_labels or EVAL_DIR / "labels_ai.csv"
             reference = load_reference(sample, path, human=human)
             metadata = {"reference": "human_review" if human else "existing_ai_draft"}
-    except (OSError, KeyError, ValueError) as error:
+    except (OSError, KeyError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"비교를 시작할 수 없습니다. {error}\n")
 
     report = {**metadata, **compare_baselines(sample, reference)}
+    if args.holdout:
+        report["delivery_complaint_evidence_rules"] = compare_reviewed_findings(sample, reference)
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

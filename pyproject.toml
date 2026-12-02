@@ -1,7 +1,7 @@
 [project]
 name = "korean-review-agent"
 version = "0.1.0"
-description = "배달앱 리뷰 기반 사장님용 리뷰 분석 Agent (RAG + Tool Calling)"
+description = "가게·기간별 배달 리뷰 조회와 불만 원문 확인"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
