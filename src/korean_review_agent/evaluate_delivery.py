@@ -1,0 +1,133 @@
+"""배달 별점과 본문 키워드 기준을 고정된 리뷰 50건에서 비교한다."""
+
+import argparse
+import csv
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"
+DELIVERY_WORDS = re.compile(r"배달|배송|기사님")
+COMPLAINT_WORDS = re.compile(r"늦|지연|오래\s*걸|느리|느려|한참|식었|식어|불었|쏟|샜|녹았")
+
+
+@dataclass(frozen=True)
+class Review:
+    review_id: int
+    text: str
+    delivery_score: int
+
+
+def read_rows(path: Path) -> dict[int, dict[str, str]]:
+    rows = {}
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        for row in csv.DictReader(file):
+            review_id = int(row["review_id"])
+            if review_id in rows:
+                raise ValueError(f"{path.name}에 중복 리뷰 ID가 있습니다: {review_id}")
+            rows[review_id] = row
+    return rows
+
+
+def load_sample() -> list[Review]:
+    texts = read_rows(EVAL_DIR / "review_labels.csv")
+    rows = read_rows(EVAL_DIR / "delivery_sample.csv")
+    sample = [
+        Review(review_id, texts[review_id]["review"], int(row["delivery_score"]))
+        for review_id, row in rows.items()
+    ]
+    lower_scores = sum(1 <= review.delivery_score <= 3 for review in sample)
+    higher_scores = sum(4 <= review.delivery_score <= 5 for review in sample)
+    if len(sample) != 50 or lower_scores != 25 or higher_scores != 25:
+        raise ValueError("비교 표본은 배달 별점 1~3점 25건과 4~5점 25건이어야 합니다.")
+    return sample
+
+
+def load_reference(sample: list[Review], path: Path, *, human: bool) -> dict[int, bool]:
+    rows = read_rows(path)
+    column = "delivery_complaint" if human else "delivery"
+    reference = {}
+    for review in sample:
+        row = rows.get(review.review_id, {})
+        label = (row.get(column) or "").strip()
+        if label not in {"0", "1"}:
+            raise ValueError(f"리뷰 {review.review_id}의 배달 불만 라벨에 0 또는 1을 입력해야 합니다.")
+        if row.get("review") != review.text:
+            raise ValueError(f"리뷰 {review.review_id}의 본문이 고정 표본과 다릅니다.")
+        if human and label == "1":
+            evidence = (row.get("evidence") or "").strip()
+            if not evidence or evidence not in review.text:
+                raise ValueError(f"리뷰 {review.review_id}의 불만 근거를 원문에서 그대로 옮겨야 합니다.")
+        reference[review.review_id] = label == "1"
+    return reference
+
+
+def write_review_sheet(path: Path, sample: list[Review]) -> None:
+    """별점과 기존 AI 라벨을 가린 빈 검수표를 만든다. 기존 파일은 보존한다."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8-sig", newline="") as file:
+        writer = csv.writer(file, lineterminator="\n")
+        writer.writerow(("review_id", "review", "delivery_complaint", "evidence"))
+        writer.writerows((review.review_id, review.text, "", "") for review in sample)
+
+
+def keyword_match(text: str) -> bool:
+    return bool(DELIVERY_WORDS.search(text) and COMPLAINT_WORDS.search(text))
+
+
+def compare_flags(flagged: set[int], reference: dict[int, bool]) -> dict[str, object]:
+    positives = {review_id for review_id, label in reference.items() if label}
+    missed = positives - flagged
+    extra = flagged - positives
+    return {
+        "flagged_count": len(flagged),
+        "agreement_count": len(reference) - len(missed) - len(extra),
+        "missing_positive_ids": sorted(missed),
+        "extra_positive_ids": sorted(extra),
+    }
+
+
+def compare_baselines(sample: list[Review], reference: dict[int, bool]) -> dict[str, object]:
+    rating_flags = {review.review_id for review in sample if review.delivery_score <= 3}
+    keyword_flags = {review.review_id for review in sample if keyword_match(review.text)}
+    return {
+        "sample_count": len(sample),
+        "reference_positive_count": sum(reference.values()),
+        "reference_positive_ids_at_4_or_5_stars": sorted(
+            review.review_id
+            for review in sample
+            if review.delivery_score >= 4 and reference[review.review_id]
+        ),
+        "delivery_score_le_3": compare_flags(rating_flags, reference),
+        "delivery_complaint_keywords": compare_flags(keyword_flags, reference),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="별점과 키워드로 배달 불만 후보를 비교합니다.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--review-sheet", type=Path, help="별점과 AI 라벨을 가린 검수표를 새로 만듭니다.")
+    mode.add_argument("--human-labels", type=Path, help="검수가 끝난 표의 0·1 라벨로 비교합니다.")
+    args = parser.parse_args()
+    try:
+        sample = load_sample()
+        if args.review_sheet:
+            write_review_sheet(args.review_sheet, sample)
+            print(f"검수표 {len(sample)}건을 저장했습니다: {args.review_sheet}")
+            return
+        human = args.human_labels is not None
+        path = args.human_labels or EVAL_DIR / "labels_ai.csv"
+        reference = load_reference(sample, path, human=human)
+    except (OSError, KeyError, ValueError) as error:
+        parser.exit(1, f"비교를 시작할 수 없습니다. {error}\n")
+
+    report = {
+        "reference": "human_review" if human else "existing_ai_draft",
+        **compare_baselines(sample, reference),
+    }
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
