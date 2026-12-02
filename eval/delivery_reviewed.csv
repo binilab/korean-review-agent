@@ -1,0 +1,51 @@
+review_id,delivery_complaint,decision_source,evidence
+56751,0,ai_source_review,
+53089,1,ai_source_review,배달이 오래걸려
+92113,0,ai_source_review,
+111401,1,ai_source_review,익스프레스 배달 점점 늦고
+108144,0,ai_source_review,
+98123,1,ai_source_review,배달 너무 역댜급으로 느렸음
+12543,0,ai_source_review,
+71603,0,ai_source_review,
+44744,0,ai_source_review,
+92228,1,ai_source_review,배달사원실수를
+123500,0,ai_source_review,
+39519,0,ai_source_review,
+43500,1,ai_source_review,집 너무못찾으세요
+100421,1,ai_source_review,예상시간보다 40붐은 늦은듯
+126460,0,ai_source_review,
+24345,1,ai_source_review,배달 하도 안 와서
+103805,0,ai_source_review,
+126252,0,ai_source_review,
+113138,1,ai_source_review,배달이 예상 시간보다는 늦었어요
+48838,1,ai_source_review,20분 늦어서
+125169,0,ai_source_review,
+8998,1,ai_source_review,배달하는 사람이 요청 무시하고
+27592,0,ai_source_review,
+69782,0,ai_source_review,
+105365,0,user_decision,배달은 빨리 왔는데 햄버거 감튀 둘다 식어서 눅눅했어요
+49960,0,ai_source_review,
+106983,0,ai_source_review,
+82406,0,ai_source_review,
+109963,0,ai_source_review,
+112574,0,ai_source_review,
+81498,0,ai_source_review,
+32171,1,ai_source_review,식어왓고
+79265,0,ai_source_review,
+105063,0,user_decision,감자튀김 종이를 너무 꽉 조여놓으셔서 엄청 눅눅했어요
+116067,0,ai_source_review,
+44188,0,ai_source_review,
+98345,1,ai_source_review,2시간 기다려서 받은
+28711,0,ai_source_review,
+72010,0,ai_source_review,
+18701,0,ai_source_review,
+56828,0,ai_source_review,
+107034,1,ai_source_review,배달은 느렸다
+54388,1,ai_source_review,배달도 조금 오래걸리긴했어요
+35205,0,ai_source_review,
+29874,1,ai_source_review,배달이 안왔는데 배달완료로 뜹니다
+95437,0,ai_source_review,
+86848,0,ai_source_review,
+29865,1,ai_source_review,배달이 세시간만에 옴
+17317,1,ai_source_review,뜨거운 음식 그릇을 쌓아 올려서 손 위에 올려 주셔서
+98294,0,ai_source_review,
