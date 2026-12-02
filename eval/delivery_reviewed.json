@@ -1,0 +1,49 @@
+{
+  "reference": "ai_review_with_user_decisions",
+  "decision_source_counts": {
+    "ai_source_review": 48,
+    "user_decision": 2
+  },
+  "sample_count": 50,
+  "reference_positive_count": 17,
+  "reference_positive_ids_at_4_or_5_stars": [
+    54388
+  ],
+  "delivery_score_le_3": {
+    "flagged_count": 25,
+    "agreement_count": 40,
+    "missing_positive_ids": [
+      54388
+    ],
+    "extra_positive_ids": [
+      56828,
+      81498,
+      86848,
+      92113,
+      98294,
+      116067,
+      123500,
+      126252,
+      126460
+    ]
+  },
+  "delivery_complaint_keywords": {
+    "flagged_count": 8,
+    "agreement_count": 39,
+    "missing_positive_ids": [
+      8998,
+      24345,
+      29874,
+      32171,
+      43500,
+      48838,
+      92228,
+      98123,
+      100421,
+      107034
+    ],
+    "extra_positive_ids": [
+      105365
+    ]
+  }
+}

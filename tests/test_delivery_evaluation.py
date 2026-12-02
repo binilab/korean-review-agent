@@ -6,6 +6,7 @@ from korean_review_agent.evaluate_delivery import (
     Review,
     compare_baselines,
     load_reference,
+    load_reviewed_reference,
     load_sample,
     write_review_sheet,
 )
@@ -65,3 +66,19 @@ def test_human_positive_requires_a_quote_from_the_review(tmp_path) -> None:
 
     save("배달이 늦었어요.")
     assert load_reference(sample, path, human=True) == {1: True, 2: False}
+
+
+def test_reviewed_labels_count_ai_and_user_decisions_separately(tmp_path) -> None:
+    sample = [Review(1, "배달이 늦었어요.", 4), Review(2, "빨리 왔지만 식었어요.", 5)]
+    path = tmp_path / "검수결과.csv"
+    path.write_text(
+        "review_id,delivery_complaint,decision_source,evidence\n"
+        "1,1,ai_source_review,배달이 늦었어요.\n"
+        "2,0,user_decision,식었어요.\n",
+        encoding="utf-8",
+    )
+
+    labels, counts = load_reviewed_reference(sample, path)
+
+    assert labels == {1: True, 2: False}
+    assert counts == {"ai_source_review": 1, "user_decision": 1}

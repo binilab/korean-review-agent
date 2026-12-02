@@ -63,6 +63,27 @@ def load_reference(sample: list[Review], path: Path, *, human: bool) -> dict[int
     return reference
 
 
+def load_reviewed_reference(sample: list[Review], path: Path) -> tuple[dict[int, bool], dict[str, int]]:
+    rows = read_rows(path)
+    if rows.keys() != {review.review_id for review in sample}:
+        raise ValueError("검수 결과의 리뷰 ID는 고정 표본과 일치해야 합니다.")
+
+    source_counts = {"ai_source_review": 0, "user_decision": 0}
+    reference = {}
+    for review in sample:
+        row = rows[review.review_id]
+        source = row["decision_source"]
+        label = row["delivery_complaint"]
+        evidence = row["evidence"]
+        if source not in source_counts or label not in {"0", "1"}:
+            raise ValueError(f"리뷰 {review.review_id}의 판정 출처와 0·1 라벨을 확인하세요.")
+        if (label == "1" and not evidence) or (evidence and evidence not in review.text):
+            raise ValueError(f"리뷰 {review.review_id}의 근거를 원문에서 그대로 옮겨야 합니다.")
+        source_counts[source] += 1
+        reference[review.review_id] = label == "1"
+    return reference, source_counts
+
+
 def write_review_sheet(path: Path, sample: list[Review]) -> None:
     """별점과 기존 AI 라벨을 가린 빈 검수표를 만든다. 기존 파일은 보존한다."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -109,6 +130,7 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--review-sheet", type=Path, help="별점과 AI 라벨을 가린 검수표를 새로 만듭니다.")
     mode.add_argument("--human-labels", type=Path, help="검수가 끝난 표의 0·1 라벨로 비교합니다.")
+    mode.add_argument("--reviewed-labels", type=Path, help="AI 원문 검수와 사용자 판정을 기록한 라벨로 비교합니다.")
     args = parser.parse_args()
     try:
         sample = load_sample()
@@ -116,16 +138,21 @@ def main() -> None:
             write_review_sheet(args.review_sheet, sample)
             print(f"검수표 {len(sample)}건을 저장했습니다: {args.review_sheet}")
             return
-        human = args.human_labels is not None
-        path = args.human_labels or EVAL_DIR / "labels_ai.csv"
-        reference = load_reference(sample, path, human=human)
+        if args.reviewed_labels:
+            reference, source_counts = load_reviewed_reference(sample, args.reviewed_labels)
+            metadata = {
+                "reference": "ai_review_with_user_decisions",
+                "decision_source_counts": source_counts,
+            }
+        else:
+            human = args.human_labels is not None
+            path = args.human_labels or EVAL_DIR / "labels_ai.csv"
+            reference = load_reference(sample, path, human=human)
+            metadata = {"reference": "human_review" if human else "existing_ai_draft"}
     except (OSError, KeyError, ValueError) as error:
         parser.exit(1, f"비교를 시작할 수 없습니다. {error}\n")
 
-    report = {
-        "reference": "human_review" if human else "existing_ai_draft",
-        **compare_baselines(sample, reference),
-    }
+    report = {**metadata, **compare_baselines(sample, reference)}
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
