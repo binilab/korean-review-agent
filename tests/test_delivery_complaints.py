@@ -33,6 +33,45 @@ def test_complaint_does_not_cross_sentence_boundaries_or_count_negation(review):
     assert find_complaints(review) == []
 
 
+@pytest.mark.parametrize(
+    ("review", "evidence"),
+    [
+        ("배달은 2시간 걸렸지만 너무 맛있었어요.", "배달은 2시간 걸렸지만"),
+        ("배달이 2시간이나 걸렸어요.", "배달이 2시간이나 걸렸어요"),
+        ("맛있는데 배달이 1시간 반정도 걸렸고 벨도 울렸어요.", "배달이 1시간 반정도 걸렸고"),
+        ("배달에 한 시간 반 걸렸어요.", "배달에 한 시간 반 걸렸어요"),
+        ("배달 두시간 걸렸네요.", "배달 두시간 걸렸네요"),
+        ("배송이 1시간 30분 걸렸어요.", "배송이 1시간 30분 걸렸어요"),
+        ("배달 오는 데 90분 걸렸습니다.", "배달 오는 데 90분 걸렸습니다"),
+        ("배달이 25분 걸렸어요. 다음 주문은 배달에 95분 걸렸어요.", "배달에 95분 걸렸어요"),
+    ],
+)
+def test_long_delivery_duration_keeps_the_original_phrase(review, evidence):
+    assert find_complaints(review) == [Finding("배달 지연", evidence)]
+    assert find_complaints(review, include_duration=False) == []
+
+
+@pytest.mark.parametrize(
+    "review",
+    [
+        "배달은 1시간 29분 걸렸어요.",
+        "배달은 2시간 안 걸렸어요.",
+        "배달이 2시간 걸렸으면 식었겠지만 제시간에 왔어요.",
+        "배달이 빠른데 먹는 데 2시간 걸렸어요.",
+        "배달을 받았어요. 손질하는 데 2시간 걸렸어요.",
+        "배달에 2시간 걸릴 줄 알았는데 20분 만에 왔어요.",
+        "배달비 2천 원이고 먹는 데 90분 걸렸어요.",
+    ],
+)
+def test_duration_requires_a_long_completed_delivery(review):
+    assert find_complaints(review) == find_complaints(review, include_duration=False)
+
+
+def test_long_duration_does_not_duplicate_an_explicit_delay():
+    findings = find_complaints("배달이 너무 늦었어요. 배달에 두 시간이나 걸렸어요.")
+    assert findings == [Finding("배달 지연", "배달이 너무 늦었어요")]
+
+
 def test_cli_limits_store_and_includes_both_dates(tmp_path, monkeypatch, capsys):
     db_path = tmp_path / "reviews.db"
     with sqlite3.connect(db_path) as db:
@@ -40,7 +79,7 @@ def test_cli_limits_store_and_includes_both_dates(tmp_path, monkeypatch, capsys)
         db.executemany(
             "INSERT INTO reviews VALUES (?, ?, ?, ?, ?)",
             [
-                (1, 35, "2023-05-01 00:00:00", 5, "배달이 늦었어요"),
+                (1, 35, "2023-05-01 00:00:00", 5, "배달이 한 시간 반 걸렸어요"),
                 (2, 35, "2023-05-02 23:59:59", None, "배달은 빨리 왔는데 감튀가 식었어요"),
                 (3, 35, "2023-05-03 00:00:00", 1, "배달이 너무 늦었어요"),
                 (4, 36, "2023-05-02 15:00:00", 1, "배달은 느렸다"),
@@ -57,7 +96,7 @@ def test_cli_limits_store_and_includes_both_dates(tmp_path, monkeypatch, capsys)
     output = capsys.readouterr().out
     assert "리뷰 2건" in output
     assert "배달 불만 후보 1건 | 판단 보류 1건" in output
-    assert '리뷰 1 | 배달 5점 | 후보 · 배달 지연 | "배달이 늦었어요"' in output
+    assert '리뷰 1 | 배달 5점 | 후보 · 배달 지연 | "배달이 한 시간 반 걸렸어요"' in output
     assert "리뷰 2 | 배달 기록 없음 | 보류" in output
     assert "리뷰 3" not in output
     assert "리뷰 4" not in output

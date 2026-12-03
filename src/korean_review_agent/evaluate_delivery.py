@@ -1,4 +1,4 @@
-"""배달 별점과 본문 키워드 기준을 고정된 리뷰 50건에서 비교한다."""
+"""고정한 리뷰 표본에서 별점과 본문 탐지 결과를 비교한다."""
 
 import argparse
 from contextlib import closing
@@ -13,6 +13,7 @@ from korean_review_agent.delivery_complaints import find_complaints
 from korean_review_agent.prepare_db import DB_PATH
 
 EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"
+HOLDOUT_IDS = EVAL_DIR / "delivery_holdout_ids.csv"
 DELIVERY_WORDS = re.compile(r"배달|배송|기사님")
 COMPLAINT_WORDS = re.compile(r"늦|지연|오래\s*걸|느리|느려|한참|식었|식어|불었|쏟|샜|녹았")
 
@@ -49,8 +50,8 @@ def load_sample() -> list[Review]:
     return sample
 
 
-def load_holdout_sample(db_path: Path) -> list[Review]:
-    ids = read_rows(EVAL_DIR / "delivery_holdout_ids.csv").keys()
+def load_holdout_sample(db_path: Path, ids_path: Path = HOLDOUT_IDS) -> list[Review]:
+    ids = read_rows(ids_path).keys()
     placeholders = ", ".join("?" for _ in ids)
     with closing(sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)) as db:
         rows = db.execute(
@@ -147,11 +148,13 @@ def compare_baselines(sample: list[Review], reference: dict[int, bool]) -> dict[
     }
 
 
-def compare_reviewed_findings(sample: list[Review], reference: dict[int, bool]) -> dict[str, object]:
+def compare_reviewed_findings(
+    sample: list[Review], reference: dict[int, bool], *, include_duration: bool = True,
+) -> dict[str, object]:
     confirmed = set()
     pending = set()
     for review in sample:
-        findings = find_complaints(review.text)
+        findings = find_complaints(review.text, include_duration=include_duration)
         if any(not finding.needs_review for finding in findings):
             confirmed.add(review.review_id)
         elif findings:
@@ -165,13 +168,19 @@ def main() -> None:
     mode.add_argument("--review-sheet", type=Path, help="별점과 AI 라벨을 가린 검수표를 새로 만듭니다.")
     mode.add_argument("--human-labels", type=Path, help="검수가 끝난 표의 0·1 라벨로 비교합니다.")
     mode.add_argument("--reviewed-labels", type=Path, help="AI 원문 검수와 사용자 판정을 기록한 라벨로 비교합니다.")
-    parser.add_argument("--holdout", action="store_true", help="새로 고정한 검수 표본 24건을 사용합니다.")
+    holdout_mode = parser.add_mutually_exclusive_group()
+    holdout_mode.add_argument("--holdout", action="store_true", help="첫 사람 검수 표본 24건을 사용합니다.")
+    holdout_mode.add_argument("--holdout-ids", type=Path, help="새 검수 표본 24건의 ID 파일을 사용합니다.")
+    parser.add_argument("--without-duration-rule", action="store_true", help="소요 시간 규칙을 빼고 이전 결과를 재현합니다.")
     parser.add_argument("--db", type=Path, default=DB_PATH, help="24건 검수에 사용할 SQLite 파일")
     args = parser.parse_args()
-    if args.holdout and not (args.review_sheet or args.human_labels):
-        parser.error("--holdout에는 --review-sheet 또는 --human-labels가 필요합니다.")
+    use_holdout = args.holdout or args.holdout_ids is not None
+    if use_holdout and not (args.review_sheet or args.human_labels):
+        parser.error("검수 표본에는 --review-sheet 또는 --human-labels가 필요합니다.")
+    if args.without_duration_rule and not (use_holdout and args.human_labels):
+        parser.error("--without-duration-rule에는 검수 표본과 --human-labels가 필요합니다.")
     try:
-        sample = load_holdout_sample(args.db) if args.holdout else load_sample()
+        sample = load_holdout_sample(args.db, args.holdout_ids or HOLDOUT_IDS) if use_holdout else load_sample()
         if args.review_sheet:
             write_review_sheet(args.review_sheet, sample)
             print(f"검수표 {len(sample)}건을 저장했습니다: {args.review_sheet}")
@@ -191,8 +200,10 @@ def main() -> None:
         parser.exit(1, f"비교를 시작할 수 없습니다. {error}\n")
 
     report = {**metadata, **compare_baselines(sample, reference)}
-    if args.holdout:
-        report["delivery_complaint_evidence_rules"] = compare_reviewed_findings(sample, reference)
+    if use_holdout:
+        report["delivery_complaint_evidence_rules"] = compare_reviewed_findings(
+            sample, reference, include_duration=not args.without_duration_rule,
+        )
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
