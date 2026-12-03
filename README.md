@@ -19,7 +19,32 @@ uv run --locked python -m korean_review_agent.delivery_complaints \
 
 시작일과 종료일을 모두 포함합니다. 리뷰 본문에서 지연, 미수령, 전달 방식, 도착 시 음식 상태를 나타내는 표현을 찾습니다. 별점은 결과에 함께 표시하고 판정에는 본문만 씁니다. 예를 들어 “배달은 빨리 왔는데 … 식어서”처럼 음식이 언제 식었는지 애매하면 판단 보류로 표시합니다. 규칙으로 검사하므로 API 키 없이 실행할 수 있고, 등록된 표현과 다른 문장이나 복잡한 부정 표현은 놓칠 수 있습니다.
 
-## 별점과 본문 비교
+## 새 리뷰 24건 검수 결과
+
+가이드 작성에 읽은 40건, 기존 검수 대상 200건, 조회 예시에 쓴 리뷰와 중복 본문을 제외했습니다. 원문에 별점 표현이 있는 리뷰도 제외한 뒤, 배달 별점 1~3점과 4~5점에서 12건씩 뽑아 순서를 섞었습니다. 저장소 작성자가 별점과 AI 판정을 가린 상태로 24건을 검수했고, 배달 불만은 5건이었습니다. 배달비만 지적한 리뷰는 배송 과정에 대한 불만이 없어서 0으로 판정했습니다. (`44410`)
+
+| 기준 | 고른 리뷰 | 잡은 배달 불만 | 놓친 배달 불만 | 배달 불만으로 잘못 잡은 건 |
+|---|---:|---:|---:|---:|
+| 배달 별점 3점 이하 | 12 | 5 | 0 | 7 |
+| 기존 본문 키워드 | 1 | 1 | 4 | 0 |
+| 새 원문 근거 조회 규칙 | 1 | 1 | 4 | 0 |
+
+기존 키워드와 새 조회 규칙은 “배달 너무 늦었어요”라고 적힌 같은 리뷰 한 건을 잡았습니다. 새 규칙의 판단 보류는 0건이었습니다. (`3045`)
+
+두 본문 방식은 “배달은 2시간 걸렸지만”처럼 경과 시간으로 지연을 드러낸 리뷰와, 사진으로 알려 달라고 했는데 전화가 와서 불편했다는 리뷰를 놓쳤습니다. 배송 중 얼음이 녹은 것 같다는 리뷰, 한 시간 반이 걸리고 문 앞에 두라는 요청에도 벨을 눌렀다는 리뷰 역시 빠졌습니다. (`43278`, `31157`, `112557`, `44471`)
+
+배달 불만 5건은 모두 별점 1~3점 구간에 있었습니다. 이 표본에서 새 규칙의 탐지 건수는 기존 키워드와 같았고, 잡은 리뷰에 원문 근거를 함께 보여줄 수 있었습니다. [고정 표본 ID](eval/delivery_holdout_ids.csv) · [사람 검수표](eval/delivery_holdout_review.csv) · [결과와 누락·오탐 ID](eval/delivery_holdout_results.json)
+
+정제 DB를 만든 뒤 검수 결과를 다시 계산할 수 있습니다.
+
+```bash
+uv run --locked python -m korean_review_agent.evaluate_delivery --holdout \
+  --human-labels eval/delivery_holdout_review.csv
+```
+
+별점과 AI 판정을 가린 빈 검수표를 만들려면 `--human-labels` 대신 `--review-sheet data/evaluation/delivery_holdout_review.csv`를 사용합니다. 새 규칙이 불만을 보류하면 비교에서 누락에도 포함합니다.
+
+## 개발에 사용한 리뷰 50건
 
 배달 별점 1~3점과 4~5점에서 25건씩 뽑았습니다. AI가 리뷰 원문을 라벨링 가이드와 대조해 48건을 판정했고, 음식 상태가 배달 중 나빠졌는지 애매한 2건은 저장소 작성자가 판정했습니다. 50건 중 배달 불만은 17건이었습니다.
 
@@ -34,7 +59,7 @@ uv run --locked python -m korean_review_agent.delivery_complaints \
 
 두 별점 구간에서 같은 수를 뽑았고 48건은 AI 검수에 의존했습니다. 수치는 이 표본에서 두 기준이 어디서 틀리는지 확인하는 데 사용했습니다. [판정과 원문 근거](eval/delivery_reviewed.csv) · [비교 결과와 누락·오탐 ID](eval/delivery_reviewed.json)
 
-## 비교를 다시 실행하기
+### 개발용 비교 재실행
 
 ```bash
 uv sync --locked
@@ -51,22 +76,6 @@ uv run --locked python -m korean_review_agent.evaluate_delivery --review-sheet d
 
 ```bash
 uv run --locked python -m korean_review_agent.evaluate_delivery --human-labels data/evaluation/delivery_review.csv
-```
-
-## 새 리뷰 24건 검수
-
-가이드 작성에 읽은 40건, 기존 검수 대상 200건, 조회 예시에 사용한 리뷰와 본문이 겹치는 건을 제외했습니다. 원문에 별점 표현이 들어간 리뷰도 제외한 뒤 배달 별점 1~3점과 4~5점에서 12건씩 뽑아 순서를 섞었습니다. [고정 표본 ID](eval/delivery_holdout_ids.csv)
-
-```bash
-uv run --locked python -m korean_review_agent.evaluate_delivery --holdout \
-  --review-sheet data/evaluation/delivery_holdout_review.csv
-```
-
-검수표에는 리뷰 ID와 본문, 빈 판정 칸과 근거 칸만 들어갑니다. 24건 검수가 끝나면 같은 표본에서 별점, 기존 키워드, 원문 근거 조회 규칙을 비교합니다. 새 규칙의 판단 보류는 별도로 표시하고, 실제 불만을 보류하면 누락에도 포함합니다. 사람 검수 결과는 아직 준비 중입니다.
-
-```bash
-uv run --locked python -m korean_review_agent.evaluate_delivery --holdout \
-  --human-labels data/evaluation/delivery_holdout_review.csv
 ```
 
 ## 데이터와 가게별 통계
