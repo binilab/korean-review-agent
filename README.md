@@ -19,7 +19,50 @@ uv run --locked python -m korean_review_agent.delivery_complaints \
 
 시작일과 종료일을 모두 포함합니다. 리뷰 본문에서 지연, 미수령, 전달 방식, 도착 시 음식 상태를 나타내는 표현을 찾습니다. 별점은 결과에 함께 표시하고 판정에는 본문만 씁니다. 예를 들어 “배달은 빨리 왔는데 … 식어서”처럼 음식이 언제 식었는지 애매하면 판단 보류로 표시합니다. 규칙으로 검사하므로 API 키 없이 실행할 수 있고, 등록된 표현과 다른 문장이나 복잡한 부정 표현은 놓칠 수 있습니다.
 
-## 새 리뷰 24건 검수 결과
+## 배달에 걸린 시간이 적힌 리뷰 찾기
+
+배달이나 배송에 걸린 시간이 본문에 직접 적혀 있으면 시간과 분을 합산합니다. 90분 이상 걸렸다는 표현을 지연 후보로 보여줍니다. “2시간”, “1시간 반”, “한 시간 반”, “90분”을 처리합니다. 90분은 이번 실험에서 정한 후보 기준입니다. 조리나 식사 시간, “2시간 걸릴 줄 알았는데”처럼 예상한 시간은 이 규칙에서 제외합니다.
+
+```bash
+uv run --locked python -m korean_review_agent.delivery_complaints \
+  --restaurant 283004 --start 2019-10-29 --end 2019-10-29
+```
+
+```text
+가게 283004 | 2019-10-29 ~ 2019-10-29 | 리뷰 3건
+배달 불만 후보 1건 | 판단 보류 0건
+2019-10-29 | 리뷰 44471 | 배달 2점 | 후보 · 배달 지연 | "배달이 1시간 반정도 걸렸고"
+```
+
+### 기존 24건 다시 확인
+
+사람이 검수한 아래 24건은 이번 규칙을 만드는 데 사용했습니다. 같은 리뷰에서 기존 조회 규칙과 소요 시간 규칙을 추가한 뒤의 결과를 비교했습니다.
+
+| 조회 규칙 | 잡은 배달 불만 | 놓친 배달 불만 | 배달 불만으로 잘못 잡은 건 |
+|---|---:|---:|---:|
+| 기존 | 1 | 4 | 0 |
+| 소요 시간 규칙 추가 | 3 | 2 | 0 |
+
+“배달은 2시간 걸렸지만”과 “배달이 1시간 반정도 걸렸고”를 추가로 잡았습니다. 사진을 요청했는데 전화가 왔다는 불만과, 배송 중 얼음이 녹은 것 같다는 불만은 여전히 빠졌습니다. [재확인 결과](eval/delivery_duration_recheck.json)
+
+```bash
+uv run --locked python -m korean_review_agent.evaluate_delivery --holdout \
+  --human-labels eval/delivery_holdout_review.csv
+```
+
+### 새 블라인드 검수표
+
+이전에 검수했거나 예시에 쓴 리뷰와 중복 본문을 제외하고 새 24건을 고정했습니다. 배달 별점 구간별로 12건씩 뽑았고, 각 구간에서 6건은 배달·배송과 시간 표현이 함께 있는 리뷰입니다. 나머지 6건은 그 외 리뷰에서 뽑았습니다. 시간 표현 주변에서 생기는 오류를 확인하기 위한 표본이며, 사람 판정은 아직 진행 전입니다. [새 표본 ID](eval/delivery_duration_validation_ids.csv)
+
+```bash
+uv run --locked python -m korean_review_agent.evaluate_delivery \
+  --holdout-ids eval/delivery_duration_validation_ids.csv \
+  --review-sheet data/evaluation/delivery_duration_review.csv
+```
+
+검수표에는 별점과 AI 판정이 나오지 않습니다. 사람이 판정을 채운 뒤 같은 명령에서 `--review-sheet`를 `--human-labels`로 바꾸면 비교 결과를 볼 수 있습니다. `--without-duration-rule`을 붙이면 같은 검수표에서 기존 조회 규칙을 다시 실행할 수 있습니다.
+
+## 첫 블라인드 검수 결과
 
 가이드 작성에 읽은 40건, 기존 검수 대상 200건, 조회 예시에 쓴 리뷰와 중복 본문을 제외했습니다. 원문에 별점 표현이 있는 리뷰도 제외한 뒤, 배달 별점 1~3점과 4~5점에서 12건씩 뽑아 순서를 섞었습니다. 저장소 작성자가 별점과 AI 판정을 가린 상태로 24건을 검수했고, 배달 불만은 5건이었습니다. 배달비만 지적한 리뷰는 배송 과정에 대한 불만이 없어서 0으로 판정했습니다. (`44410`)
 
@@ -38,11 +81,11 @@ uv run --locked python -m korean_review_agent.delivery_complaints \
 정제 DB를 만든 뒤 검수 결과를 다시 계산할 수 있습니다.
 
 ```bash
-uv run --locked python -m korean_review_agent.evaluate_delivery --holdout \
+uv run --locked python -m korean_review_agent.evaluate_delivery --holdout --without-duration-rule \
   --human-labels eval/delivery_holdout_review.csv
 ```
 
-별점과 AI 판정을 가린 빈 검수표를 만들려면 `--human-labels` 대신 `--review-sheet data/evaluation/delivery_holdout_review.csv`를 사용합니다. 새 규칙이 불만을 보류하면 비교에서 누락에도 포함합니다.
+조회 규칙이 불만을 보류하면 비교에서 누락에도 포함합니다.
 
 ## 개발에 사용한 리뷰 50건
 
