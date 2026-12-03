@@ -9,6 +9,11 @@ from pathlib import Path
 import re
 import sqlite3
 
+from korean_review_agent.delivery_time import (
+    DeliveryTimeComparison,
+    delivery_time_comparisons,
+    long_delivery_evidence,
+)
 from korean_review_agent.prepare_db import DB_PATH
 
 
@@ -18,19 +23,6 @@ DELIVERY = r"(?:배달|배송|기사님|라이더|예상\s*시간보다)"
 DELAY = (
     r"(?<!안\s)(?<!안)(?:늦(?:었(?!으면)|어서|어요|음|고|은\s*듯|게\s*(?:왔|오[네는]|도착))"
     r"|느(?:렸(?!으면)|리네|려요)|오래\s*걸(?:렸(?!으면)|려서|려요|려(?=\s|$)|리긴))\w*"
-)
-LONG_DELIVERY_MINUTES = 90
-HOUR_WORDS = {
-    word: hours
-    for hours, word in enumerate(("한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"), start=1)
-}
-HOURS = "|".join(HOUR_WORDS)
-DELIVERY_DURATION = re.compile(
-    r"(?:배달|배송)(?:이|은|는|도|에|까지)?\s*(?:오(?:는\s*데|기까지)\s*)?"
-    r"(?:(?:무려|거의|약|총|대략|예상\s*보다|한(?=\s*[0-9]))\s*)?"
-    rf"(?:(?P<hours>[0-9]{{1,2}}|{HOURS})\s*시간"
-    r"(?:\s*(?:(?P<half>반)|(?P<minutes>[0-9]{1,2})\s*분))?|(?P<minutes_only>[0-9]{1,3})\s*분)"
-    r"\s*(?:(?:이나|정도|넘게|이상|가량)\s*)?걸렸(?!을|으면|다면|는지)\w*"
 )
 NOT_RECEIVED = r"(?:안\s*(?:왔|와|옴)|못\s*받)\w*"
 ARRIVAL = r"(?:[왔왓]|옴|도착)\w*"
@@ -62,28 +54,25 @@ class Finding:
     issue: str
     evidence: str
     needs_review: bool = False
+    timing: DeliveryTimeComparison | None = None
 
 
-def long_delivery_evidence(review: str) -> str | None:
-    for match in DELIVERY_DURATION.finditer(review):
-        hours = match["hours"] or "0"
-        hour_count = int(hours) if hours.isdecimal() else HOUR_WORDS[hours]
-        minutes = int(match["minutes"] or match["minutes_only"] or "0")
-        if match["half"]:
-            minutes += 30
-        if hour_count * 60 + minutes >= LONG_DELIVERY_MINUTES:
-            return match.group()
-    return None
-
-
-def find_complaints(review: str, *, include_duration: bool = True) -> list[Finding]:
+def find_complaints(
+    review: str, *, include_duration: bool = True, include_eta: bool = True,
+) -> list[Finding]:
     findings = [
         Finding(issue, match.group())
         for issue, pattern in RULES
         if (match := pattern.search(review))
     ]
-    if include_duration and all(finding.issue != "배달 지연" for finding in findings):
-        if evidence := long_delivery_evidence(review):
+    comparisons = list(delivery_time_comparisons(review)) if include_eta else []
+    late = next(((match, timing) for match, timing in comparisons if timing.late_minutes > 0), None)
+    if late:
+        match, timing = late
+        findings = [finding for finding in findings if finding.issue != "배달 지연"]
+        findings.append(Finding("배달 지연", match.group().lstrip(), timing=timing))
+    elif include_duration and all(finding.issue != "배달 지연" for finding in findings):
+        if evidence := long_delivery_evidence(review, compared=[match for match, _ in comparisons]):
             findings.append(Finding("배달 지연", evidence))
     if findings:
         return findings
@@ -138,7 +127,10 @@ def main() -> None:
         for finding in findings:
             status = "보류" if finding.needs_review else "후보"
             evidence = json.dumps(finding.evidence, ensure_ascii=False)
-            print(f"{day} | 리뷰 {row['review_id']} | 배달 {score} | {status} · {finding.issue} | {evidence}")
+            details = ""
+            if timing := finding.timing:
+                details = f"안내 {timing.expected_minutes}분 · 실제 {timing.actual_minutes}분 · {timing.late_minutes}분 초과 | "
+            print(f"{day} | 리뷰 {row['review_id']} | 배달 {score} | {status} · {finding.issue} | {details}{evidence}")
 
 
 if __name__ == "__main__":
