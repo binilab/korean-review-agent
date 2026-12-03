@@ -5,6 +5,7 @@ import pytest
 from korean_review_agent.evaluate_delivery import (
     Review,
     compare_baselines,
+    compare_reviewed_findings,
     load_reference,
     load_reviewed_reference,
     load_sample,
@@ -26,6 +27,19 @@ def test_high_score_complaint_and_positive_keyword_mention() -> None:
     assert report["delivery_score_le_3"]["extra_positive_ids"] == [3]
     assert report["delivery_complaint_keywords"]["missing_positive_ids"] == []
     assert report["delivery_complaint_keywords"]["extra_positive_ids"] == [2]
+
+
+def test_unclear_complaint_is_reported_separately_and_counts_as_missed_if_positive() -> None:
+    sample = [
+        Review(1, "배달은 빨리 왔는데 국이 식었어요.", 4),
+        Review(2, "배달이 여러 번 늦었어요.", 5),
+    ]
+
+    report = compare_reviewed_findings(sample, {1: True, 2: True})
+
+    assert report["pending_review_ids"] == [1]
+    assert report["missing_positive_ids"] == [1]
+    assert report["flagged_count"] == 1
 
 
 def test_review_sheet_is_blind_and_preserves_existing_file(tmp_path) -> None:
