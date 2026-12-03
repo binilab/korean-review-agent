@@ -149,12 +149,13 @@ def compare_baselines(sample: list[Review], reference: dict[int, bool]) -> dict[
 
 
 def compare_reviewed_findings(
-    sample: list[Review], reference: dict[int, bool], *, include_duration: bool = True,
+    sample: list[Review], reference: dict[int, bool], *,
+    include_duration: bool = True, include_eta: bool = True,
 ) -> dict[str, object]:
     confirmed = set()
     pending = set()
     for review in sample:
-        findings = find_complaints(review.text, include_duration=include_duration)
+        findings = find_complaints(review.text, include_duration=include_duration, include_eta=include_eta)
         if any(not finding.needs_review for finding in findings):
             confirmed.add(review.review_id)
         elif findings:
@@ -171,7 +172,9 @@ def main() -> None:
     holdout_mode = parser.add_mutually_exclusive_group()
     holdout_mode.add_argument("--holdout", action="store_true", help="첫 사람 검수 표본 24건을 사용합니다.")
     holdout_mode.add_argument("--holdout-ids", type=Path, help="새 검수 표본 24건의 ID 파일을 사용합니다.")
-    parser.add_argument("--without-duration-rule", action="store_true", help="소요 시간 규칙을 빼고 이전 결과를 재현합니다.")
+    previous_rules = parser.add_mutually_exclusive_group()
+    previous_rules.add_argument("--without-duration-rule", action="store_true", help="두 시간 규칙을 빼고 첫 조회 결과를 재현합니다.")
+    previous_rules.add_argument("--without-eta-rule", action="store_true", help="안내 시간 비교를 빼고 직전 결과를 재현합니다.")
     parser.add_argument("--db", type=Path, default=DB_PATH, help="24건 검수에 사용할 SQLite 파일")
     args = parser.parse_args()
     use_holdout = args.holdout or args.holdout_ids is not None
@@ -179,6 +182,8 @@ def main() -> None:
         parser.error("검수 표본에는 --review-sheet 또는 --human-labels가 필요합니다.")
     if args.without_duration_rule and not (use_holdout and args.human_labels):
         parser.error("--without-duration-rule에는 검수 표본과 --human-labels가 필요합니다.")
+    if args.without_eta_rule and not (use_holdout and args.human_labels):
+        parser.error("--without-eta-rule에는 검수 표본과 --human-labels가 필요합니다.")
     try:
         sample = load_holdout_sample(args.db, args.holdout_ids or HOLDOUT_IDS) if use_holdout else load_sample()
         if args.review_sheet:
@@ -203,6 +208,7 @@ def main() -> None:
     if use_holdout:
         report["delivery_complaint_evidence_rules"] = compare_reviewed_findings(
             sample, reference, include_duration=not args.without_duration_rule,
+            include_eta=not (args.without_eta_rule or args.without_duration_rule),
         )
     print(json.dumps(report, ensure_ascii=False, indent=2))
 

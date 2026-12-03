@@ -19,6 +19,50 @@ uv run --locked python -m korean_review_agent.delivery_complaints \
 
 시작일과 종료일을 모두 포함합니다. 리뷰 본문에서 지연, 미수령, 전달 방식, 도착 시 음식 상태를 나타내는 표현을 찾습니다. 별점은 결과에 함께 표시하고 판정에는 본문만 씁니다. 예를 들어 “배달은 빨리 왔는데 … 식어서”처럼 음식이 언제 식었는지 애매하면 판단 보류로 표시합니다. 규칙으로 검사하므로 API 키 없이 실행할 수 있고, 등록된 표현과 다른 문장이나 복잡한 부정 표현은 놓칠 수 있습니다.
 
+## 안내 시간보다 몇 분 늦었는지 보기
+
+리뷰에 안내 시간과 실제 소요 시간이 각각 적혀 있으면 분으로 바꿔 둘의 차이를 계산합니다. 실제가 더 길 때 안내·실제·초과 시간을 원문 구절과 함께 보여줍니다. 예를 들어 30분을 안내받고 한 시간이 걸렸다면 30분 초과로 표시합니다. 안내 범위나 두 시간을 한 쌍으로 읽기 어려운 문장에서는 초과 시간을 계산하기 어렵습니다.
+
+```bash
+uv run --locked python -m korean_review_agent.delivery_complaints \
+  --restaurant 476453 --start 2022-03-08 --end 2022-03-08
+```
+
+```text
+가게 476453 | 2022-03-08 ~ 2022-03-08 | 리뷰 1건
+배달 불만 후보 1건 | 판단 보류 0건
+2022-03-08 | 리뷰 104475 | 배달 1점 | 후보 · 배달 지연 | 안내 30분 · 실제 60분 · 30분 초과 | "30분을 누르시고 배달시간은 항상 한시간이 걸립니다"
+```
+
+### 기존 24건 재확인
+
+직전 블라인드 표본에서 놓친 사례를 보고 규칙을 만들었습니다. 같은 24건을 다시 실행한 결과입니다.
+
+| 조회 규칙 | 잡은 배달 불만 | 놓친 배달 불만 | 배달 불만으로 잘못 잡은 건 |
+|---|---:|---:|---:|
+| 안내 시간 비교 추가 전 | 1 | 4 | 0 |
+| 안내 시간 비교 추가 후 | 3 | 2 | 0 |
+
+“30분을 누르시고 배달시간은 항상 한시간이 걸립니다”와 “예상 소요시간이 90분이었는데 딱 2시간 걸렸네요”를 각각 30분 초과로 잡았습니다. 두 시간의 비교가 없고 문장 순서가 기존 패턴과 다른 “한시간반 걸려서 배달왔는데”와 “주문하고 1시간10분 뒤에 옴”은 여전히 빠졌습니다. [재확인 결과](eval/delivery_eta_recheck.json)
+
+```bash
+uv run --locked python -m korean_review_agent.evaluate_delivery \
+  --holdout-ids eval/delivery_duration_validation_ids.csv \
+  --human-labels eval/delivery_duration_validation_review.csv
+```
+
+### 안내 시간 비교용 새 검수표
+
+이전에 검수했거나 예시에 쓴 리뷰와 중복 본문을 제외해 새 24건을 고정했습니다. 별점 구간별로 12건씩 뽑았고, 각 구간에서 6건은 안내·예상 관련 표현과 시간 표현 두 개 이상이 함께 있는 리뷰입니다. 나머지는 그 외 리뷰에서 뽑았습니다. 표에는 별점과 AI 판정이 없으며, 새 표본의 비교 결과는 사람 검수 뒤 기록합니다. [새 표본 ID](eval/delivery_eta_validation_ids.csv)
+
+```bash
+uv run --locked python -m korean_review_agent.evaluate_delivery \
+  --holdout-ids eval/delivery_eta_validation_ids.csv \
+  --review-sheet data/evaluation/delivery_eta_review.csv
+```
+
+검수가 끝난 파일은 `--human-labels`로 읽습니다. `--without-eta-rule`을 붙이면 같은 표본에서 안내 시간 비교 추가 전을 재현할 수 있습니다.
+
 ## 배달에 걸린 시간이 적힌 리뷰 찾기
 
 배달이나 배송에 걸린 시간이 본문에 직접 적혀 있으면 시간과 분을 합산합니다. 90분 이상 걸렸다는 표현을 지연 후보로 보여줍니다. “2시간”, “1시간 반”, “한 시간 반”, “90분”을 처리합니다. 90분은 이번 실험에서 정한 후보 기준입니다. 조리나 식사 시간, “2시간 걸릴 줄 알았는데”처럼 예상한 시간은 이 규칙에서 제외합니다.
@@ -46,7 +90,7 @@ uv run --locked python -m korean_review_agent.delivery_complaints \
 “배달은 2시간 걸렸지만”과 “배달이 1시간 반정도 걸렸고”를 추가로 잡았습니다. 사진을 요청했는데 전화가 왔다는 불만과, 배송 중 얼음이 녹은 것 같다는 불만은 여전히 빠졌습니다. [재확인 결과](eval/delivery_duration_recheck.json)
 
 ```bash
-uv run --locked python -m korean_review_agent.evaluate_delivery --holdout \
+uv run --locked python -m korean_review_agent.evaluate_delivery --holdout --without-eta-rule \
   --human-labels eval/delivery_holdout_review.csv
 ```
 
@@ -75,10 +119,11 @@ uv run --locked python -m korean_review_agent.evaluate_delivery --holdout \
 ```bash
 uv run --locked python -m korean_review_agent.evaluate_delivery \
   --holdout-ids eval/delivery_duration_validation_ids.csv \
+  --without-eta-rule \
   --human-labels eval/delivery_duration_validation_review.csv
 ```
 
-`--without-duration-rule`을 붙이면 같은 검수표에서 소요 시간 규칙을 추가하기 전 결과를 재현할 수 있습니다.
+`--without-eta-rule`을 `--without-duration-rule`로 바꾸면 같은 검수표에서 소요 시간 규칙 추가 전 결과를 재현할 수 있습니다.
 
 ## 첫 블라인드 검수 결과
 

@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from korean_review_agent.delivery_complaints import Finding, find_complaints, main
+from korean_review_agent.delivery_time import DeliveryTimeComparison
 
 
 @pytest.mark.parametrize(
@@ -72,6 +73,48 @@ def test_long_duration_does_not_duplicate_an_explicit_delay():
     assert findings == [Finding("배달 지연", "배달이 너무 늦었어요")]
 
 
+@pytest.mark.parametrize(
+    ("evidence", "expected", "actual"),
+    [
+        ("30분을 누르시고 배달시간은 항상 한시간이 걸립니다", 30, 60),
+        ("예상 소요시간이 90분이었는데 딱 2시간 걸렸네요", 90, 120),
+        ("배달 예상 시간은 1시간이었는데 실제 배달은 90분 걸렸어요", 60, 90),
+        ("안내 시간은 한 시간 반이었는데 결국 2시간 10분 걸렸어요", 90, 130),
+        ("배달 30분이라고 했는데 45분 만에 도착했어요", 30, 45),
+        ("배달 30분이라고 했는데 40분 걸렸어요", 30, 40),
+    ],
+)
+def test_delay_compares_reported_times_and_quotes_both(evidence, expected, actual):
+    review = f"맛있었지만 {evidence}."
+    findings = find_complaints(review)
+    assert findings == [Finding("배달 지연", evidence, timing=DeliveryTimeComparison(expected, actual))]
+    assert findings[0].timing.late_minutes == actual - expected
+
+
+@pytest.mark.parametrize(
+    "review",
+    [
+        "배달 예상 90분이었는데 실제 배달은 90분 걸렸어요.",
+        "배달 안내 시간은 2시간이었는데 실제 배달은 90분 걸렸어요.",
+        "예상 시간이 30분이었는데 1시간 걸렸으면 환불했을 거예요.",
+        "안내 시간은 30~40분이었는데 1시간 걸렸어요.",
+        "배달은 빨랐고 식사 예상 시간은 30분이었는데 1시간 걸렸어요.",
+        "조리 예상 소요시간이 30분이었는데 1시간 걸렸어요.",
+        "조리 시간은 30분이었는데 배달은 45분 걸렸어요.",
+        "배달비 2천 원이고 30분이었는데 음식 먹는 데 1시간 걸렸어요.",
+    ],
+)
+def test_comparison_skips_on_time_and_unrelated_durations(review):
+    assert find_complaints(review) == []
+
+
+def test_explicit_delay_and_calculated_delay_use_one_finding():
+    review = "배달이 늦었어요. 예상 시간은 40분이었는데 1시간 걸렸어요."
+    assert find_complaints(review) == [
+        Finding("배달 지연", "예상 시간은 40분이었는데 1시간 걸렸어요", timing=DeliveryTimeComparison(40, 60))
+    ]
+
+
 def test_cli_limits_store_and_includes_both_dates(tmp_path, monkeypatch, capsys):
     db_path = tmp_path / "reviews.db"
     with sqlite3.connect(db_path) as db:
@@ -79,7 +122,7 @@ def test_cli_limits_store_and_includes_both_dates(tmp_path, monkeypatch, capsys)
         db.executemany(
             "INSERT INTO reviews VALUES (?, ?, ?, ?, ?)",
             [
-                (1, 35, "2023-05-01 00:00:00", 5, "배달이 한 시간 반 걸렸어요"),
+                (1, 35, "2023-05-01 00:00:00", 5, "안내 시간은 30분이었는데 배달은 한 시간 걸렸어요"),
                 (2, 35, "2023-05-02 23:59:59", None, "배달은 빨리 왔는데 감튀가 식었어요"),
                 (3, 35, "2023-05-03 00:00:00", 1, "배달이 너무 늦었어요"),
                 (4, 36, "2023-05-02 15:00:00", 1, "배달은 느렸다"),
@@ -96,7 +139,7 @@ def test_cli_limits_store_and_includes_both_dates(tmp_path, monkeypatch, capsys)
     output = capsys.readouterr().out
     assert "리뷰 2건" in output
     assert "배달 불만 후보 1건 | 판단 보류 1건" in output
-    assert '리뷰 1 | 배달 5점 | 후보 · 배달 지연 | "배달이 한 시간 반 걸렸어요"' in output
+    assert '리뷰 1 | 배달 5점 | 후보 · 배달 지연 | 안내 30분 · 실제 60분 · 30분 초과 | "안내 시간은 30분이었는데 배달은 한 시간 걸렸어요"' in output
     assert "리뷰 2 | 배달 기록 없음 | 보류" in output
     assert "리뷰 3" not in output
     assert "리뷰 4" not in output
