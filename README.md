@@ -233,7 +233,9 @@ uv run --locked python -m korean_review_agent.evaluate_delivery --human-labels d
 
 ## 데이터와 가게별 통계
 
-[한국어 배달 리뷰 데이터](https://data.mendeley.com/datasets/rnyrpzyw3h/2)는 리뷰 128,668건을 제공하며 라이선스는 CC BY 4.0입니다. 비교 표본을 만들 때 기존 검수 대상 200건의 ID와 본문을 정제한 SQLite 데이터와 대조했습니다. 배달 별점이 비어 있는 7건을 제외하고, ID 순으로 정렬한 각 별점 구간에서 `Random(20261202)`로 25건씩 뽑아 순서를 섞었습니다. [고정 표본 ID와 점수](eval/delivery_sample.csv)
+원본은 Hyunggu Jung, Hyunmin Lee, SeungYoung Oh, JinHyun Han(2024)의 *Bias-Free Dataset of Food Delivery App Reviews with Data Poisoning Attacks*입니다. 이 프로젝트는 한국어 리뷰를 정제한 뒤 일부를 발췌하고 평가용 판정을 추가했습니다. [Mendeley Data V2 · DOI 10.17632/rnyrpzyw3h.2](https://doi.org/10.17632/rnyrpzyw3h.2) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+첫 비교 표본은 기존 검수 대상 200건의 ID와 본문을 정제 DB와 대조한 뒤 뽑았습니다. 배달 별점이 비어 있는 7건을 제외하고, ID 순으로 정렬한 각 별점 구간에서 `Random(20261202)`로 25건씩 뽑아 순서를 섞었습니다. [고정 표본 ID와 점수](eval/delivery_sample.csv)
 
 가게·기간 조회나 새 리뷰 검수표 생성에 필요한 DB를 만들려면 한국어 원본 파일을 `data/raw/Reviews Written in Korean.csv`에 두고 다음 명령을 실행합니다.
 
