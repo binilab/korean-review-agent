@@ -1,4 +1,5 @@
 import csv
+import json
 
 import pytest
 
@@ -11,6 +12,17 @@ from korean_review_agent.evaluate_delivery import (
     load_sample,
     write_review_sheet,
 )
+from korean_review_agent.evaluate_unicode import INSTRUCTIONS, make_prompt
+
+
+def test_unicode_comparison_changes_only_hangul_in_the_prompt() -> None:
+    review = '배달 ☆\n"늦어요"'
+    original = make_prompt(review, escape_hangul=False).removeprefix(INSTRUCTIONS)
+    escaped = make_prompt(review, escape_hangul=True).removeprefix(INSTRUCTIONS)
+
+    assert json.loads(original) == json.loads(escaped) == review
+    assert original == r'"배달 ☆\n\"늦어요\""'
+    assert escaped == r'"\ubc30\ub2ec ☆\n\"\ub2a6\uc5b4\uc694\""'
 
 
 def test_high_score_complaint_and_positive_keyword_mention() -> None:
