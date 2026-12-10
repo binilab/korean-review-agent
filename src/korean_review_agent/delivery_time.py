@@ -53,7 +53,9 @@ ETA_AND_ACTUAL = re.compile(
     rf"{_duration_pattern('actual_')}\s*(?:정도\s*)?(?:이|가)?\s*{ACTUAL_END}"
 )
 DELIVERY_OR_ARRIVAL = re.compile(r"배달(?!비)|배송|(?:만에|뒤에|후에)\s*(?:[왔왓]|옴|도착)")
-UNRELATED_OR_RANGE = re.compile(r"(?:조리|요리|식사)(?:\s*(?:의|시간[은이을]?))?\s*$|[~～–-]\s*$")
+UNRELATED_OR_RANGE = re.compile(
+    r"(?:조리|요리|식사)(?:\s*(?:의|과정|(?:소요\s*)?시간)[은이을]?)?\s*$|[~～–-]\s*$"
+)
 REPORTED_DELAY = re.compile(
     r"(?:(?:(?:도착|배달|배송)\s*)?(?:예상|예정|안내)\s*시간|"
     r"(?:앱|요기요|배민)(?:에서|으로|로)\s*(?:나온|표시된)\s*시간|"

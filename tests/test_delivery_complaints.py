@@ -133,6 +133,7 @@ def test_explicit_overrun_keeps_numbers_and_their_qualifiers(phrase, expected):
         "예상시간보다 10분 일찍 왔어요.",
         "도착예정시간보다 40분 늦었으면 환불했을 거예요.",
         "조리 예정시간보다 30분 더 걸렸어요.",
+        "조리 과정 예상시간보다 30분 더 걸렸고 배달은 빨랐어요.",
         "배달 시간보다 간식 준비가 20분 더 걸렸어요.",
     ],
 )
