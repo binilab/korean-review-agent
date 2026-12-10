@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from korean_review_agent.delivery_complaints import Finding, find_complaints, main
-from korean_review_agent.delivery_time import DeliveryTimeComparison
+from korean_review_agent.delivery_time import DeliveryTimeComparison, ReportedDelay
 
 
 @pytest.mark.parametrize(
@@ -113,6 +113,31 @@ def test_explicit_delay_and_calculated_delay_use_one_finding():
     assert find_complaints(review) == [
         Finding("배달 지연", "예상 시간은 40분이었는데 1시간 걸렸어요", timing=DeliveryTimeComparison(40, 60))
     ]
+
+
+@pytest.mark.parametrize(
+    ("phrase", "expected"),
+    [
+        ("요기요로 나온 시간보다 30분 더 걸려서 총 90분 정도 걸렸네요", ReportedDelay(30, "", actual_minutes=90, actual_approximate=True)),
+        ("배달이 예정됐던 90분보다 30분 넘게 더 걸렸네요", ReportedDelay(30, "넘게", expected_minutes=90)),
+        ("도착예정시간보다 40분 늦어서", ReportedDelay(40, "")),
+    ],
+)
+def test_explicit_overrun_keeps_numbers_and_their_qualifiers(phrase, expected):
+    assert find_complaints(phrase) == [Finding("배달 지연", phrase, reported=expected)]
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "예상시간보다 10분 일찍 왔어요.",
+        "도착예정시간보다 40분 늦었으면 환불했을 거예요.",
+        "조리 예정시간보다 30분 더 걸렸어요.",
+        "배달 시간보다 간식 준비가 20분 더 걸렸어요.",
+    ],
+)
+def test_explicit_overrun_ignores_early_hypothetical_and_non_delivery(phrase):
+    assert find_complaints(phrase) == find_complaints(phrase, include_reported=False)
 
 
 def test_cli_limits_store_and_includes_both_dates(tmp_path, monkeypatch, capsys):

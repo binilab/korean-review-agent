@@ -54,6 +54,14 @@ ETA_AND_ACTUAL = re.compile(
 )
 DELIVERY_OR_ARRIVAL = re.compile(r"배달(?!비)|배송|(?:만에|뒤에|후에)\s*(?:[왔왓]|옴|도착)")
 UNRELATED_OR_RANGE = re.compile(r"(?:조리|요리|식사)(?:\s*(?:의|시간[은이을]?))?\s*$|[~～–-]\s*$")
+REPORTED_DELAY = re.compile(
+    r"(?:(?:(?:도착|배달|배송)\s*)?(?:예상|예정|안내)\s*시간|"
+    r"(?:앱|요기요|배민)(?:에서|으로|로)\s*(?:나온|표시된)\s*시간|"
+    rf"(?:배달|배송)[이은는도]?\s*(?:예상|예정|안내)(?:됐던|되었던|된)?\s*{_duration_pattern('reported_')})"
+    rf"\s*보다\s*{_duration_pattern('late_')}\s*(?P<qualifier>넘게|이상|정도)?\s*"
+    rf"(?:더\s*(?:{PAST_DURATION}|걸려(?:서|요))|늦(?:었(?!을|으면|다면|는지)\w*|어서|어요|습니다))"
+    rf"(?:\s*총\s*{_duration_pattern('total_')}\s*(?:(?P<approx_total>정도)\s*)?{PAST_DURATION})?"
+)
 
 
 @dataclass(frozen=True)
@@ -64,6 +72,29 @@ class DeliveryTimeComparison:
     @property
     def late_minutes(self) -> int:
         return self.actual_minutes - self.expected_minutes
+
+
+@dataclass(frozen=True)
+class ReportedDelay:
+    late_minutes: int
+    qualifier: str
+    expected_minutes: int | None = None
+    actual_minutes: int | None = None
+    actual_approximate: bool = False
+
+
+def reported_delay(review: str) -> tuple[str, ReportedDelay] | None:
+    for match in REPORTED_DELAY.finditer(review):
+        if UNRELATED_OR_RANGE.search(review[max(0, match.start() - 24):match.start()]):
+            continue
+        late = _minutes(match, "late_")
+        if late:
+            expected = _minutes(match, "reported_") if match["reported_hours"] or match["reported_minutes_only"] else None
+            actual = _minutes(match, "total_") if match["total_hours"] or match["total_minutes_only"] else None
+            return match.group(), ReportedDelay(
+                late, match["qualifier"] or "", expected, actual, bool(match["approx_total"]),
+            )
+    return None
 
 
 def delivery_time_comparisons(review: str) -> Iterator[tuple[re.Match[str], DeliveryTimeComparison]]:

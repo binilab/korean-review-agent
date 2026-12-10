@@ -11,8 +11,10 @@ import sqlite3
 
 from korean_review_agent.delivery_time import (
     DeliveryTimeComparison,
+    ReportedDelay,
     delivery_time_comparisons,
     long_delivery_evidence,
+    reported_delay,
 )
 from korean_review_agent.prepare_db import DB_PATH
 
@@ -55,10 +57,11 @@ class Finding:
     evidence: str
     needs_review: bool = False
     timing: DeliveryTimeComparison | None = None
+    reported: ReportedDelay | None = None
 
 
 def find_complaints(
-    review: str, *, include_duration: bool = True, include_eta: bool = True,
+    review: str, *, include_duration: bool = True, include_eta: bool = True, include_reported: bool = True,
 ) -> list[Finding]:
     findings = [
         Finding(issue, match.group())
@@ -71,6 +74,10 @@ def find_complaints(
         match, timing = late
         findings = [finding for finding in findings if finding.issue != "배달 지연"]
         findings.append(Finding("배달 지연", match.group().lstrip(), timing=timing))
+    elif include_reported and (delay := reported_delay(review)):
+        evidence, reported = delay
+        findings = [finding for finding in findings if finding.issue != "배달 지연"]
+        findings.append(Finding("배달 지연", evidence, reported=reported))
     elif include_duration and all(finding.issue != "배달 지연" for finding in findings):
         if evidence := long_delivery_evidence(review, compared=[match for match, _ in comparisons]):
             findings.append(Finding("배달 지연", evidence))
@@ -130,6 +137,16 @@ def main() -> None:
             details = ""
             if timing := finding.timing:
                 details = f"안내 {timing.expected_minutes}분 · 실제 {timing.actual_minutes}분 · {timing.late_minutes}분 초과 | "
+            if reported := finding.reported:
+                values = []
+                if reported.expected_minutes is not None:
+                    values.append(f"안내 {reported.expected_minutes}분")
+                if reported.actual_minutes is not None:
+                    amount = "약 " if reported.actual_approximate else ""
+                    values.append(f"실제 {amount}{reported.actual_minutes}분")
+                late = f"{reported.late_minutes}분 {reported.qualifier}".rstrip()
+                values.append(f"{late} 초과")
+                details = " · ".join(values) + " | "
             print(f"{day} | 리뷰 {row['review_id']} | 배달 {score} | {status} · {finding.issue} | {details}{evidence}")
 
 
