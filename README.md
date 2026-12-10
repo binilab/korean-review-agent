@@ -19,6 +19,29 @@ uv run --locked python -m korean_review_agent.delivery_complaints \
 
 시작일과 종료일을 모두 포함합니다. 리뷰 본문에서 지연, 미수령, 전달 방식, 도착 시 음식 상태를 나타내는 표현을 찾습니다. 별점은 결과에 함께 표시하고 판정에는 본문만 씁니다. 예를 들어 “배달은 빨리 왔는데 … 식어서”처럼 음식이 언제 식었는지 애매하면 판단 보류로 표시합니다. 규칙으로 검사하므로 API 키 없이 실행할 수 있고, 등록된 표현과 다른 문장이나 복잡한 부정 표현은 놓칠 수 있습니다.
 
+## 리뷰에 직접 적힌 초과 시간 보기
+
+“예정시간보다 40분 늦어서”와 “90분보다 30분 넘게 더 걸렸네요”처럼 지연이 얼마나 길었는지 직접 적은 리뷰에서도 초과분을 보여줍니다. 원문이 ‘넘게’나 ‘정도’라고 표현하면 출력에도 그 의미를 남깁니다. 안내 시간과 실제 시간은 본문에 해당 값이 적힌 경우에 표시합니다.
+
+```sh
+uv run --locked python -m korean_review_agent.delivery_complaints \
+  --restaurant 269591 --start 2018-11-06 --end 2018-11-06
+```
+
+```text
+가게 269591 | 2018-11-06 ~ 2018-11-06 | 리뷰 4건
+배달 불만 후보 1건 | 판단 보류 0건
+2018-11-06 | 리뷰 39725 | 배달 2점 | 후보 · 배달 지연 | 실제 약 90분 · 30분 초과 | "요기요로 나온 시간보다 30분 더 걸려서 총 90분 정도 걸렸네요"
+```
+
+이 규칙을 만드는 데 참고한 기존 24건에서 배달 불만 9건 중 **1건에서 4건**으로 늘었고 오탐은 0건으로 같았습니다. 추가로 잡은 리뷰는 `39725`, `101478`, `105645`입니다. 이 표본의 기존 키워드 기준은 5건을 잡았습니다. [재확인 결과](eval/delivery_reported_delay_recheck.json)
+
+```sh
+uv run --locked python -m korean_review_agent.evaluate_delivery \
+  --holdout-ids eval/delivery_eta_validation_ids.csv \
+  --human-labels eval/delivery_eta_validation_review.csv
+```
+
 ## 안내 시간보다 몇 분 늦었는지 보기
 
 리뷰에 안내 시간과 실제 소요 시간이 각각 적혀 있으면 분으로 바꿔 둘의 차이를 계산합니다. 실제가 더 길 때 안내·실제·초과 시간을 원문 구절과 함께 보여줍니다. 예를 들어 30분을 안내받고 한 시간이 걸렸다면 30분 초과로 표시합니다. 안내 범위나 두 시간을 한 쌍으로 읽기 어려운 문장에서는 초과 시간을 계산하기 어렵습니다.
@@ -48,6 +71,7 @@ uv run --locked python -m korean_review_agent.delivery_complaints \
 ```bash
 uv run --locked python -m korean_review_agent.evaluate_delivery \
   --holdout-ids eval/delivery_duration_validation_ids.csv \
+  --without-reported-delay \
   --human-labels eval/delivery_duration_validation_review.csv
 ```
 
@@ -80,10 +104,11 @@ uv run --locked python -m korean_review_agent.evaluate_delivery \
 ```bash
 uv run --locked python -m korean_review_agent.evaluate_delivery \
   --holdout-ids eval/delivery_eta_validation_ids.csv \
+  --without-reported-delay \
   --human-labels eval/delivery_eta_validation_review.csv
 ```
 
-`--without-eta-rule`을 붙이면 같은 표본에서 안내 시간 비교 추가 전을 재현할 수 있습니다.
+`--without-reported-delay`를 `--without-eta-rule`로 바꾸면 같은 표본에서 안내 시간 비교 추가 전을 재현할 수 있습니다.
 
 ## 배달에 걸린 시간이 적힌 리뷰 찾기
 

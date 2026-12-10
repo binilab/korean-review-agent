@@ -150,12 +150,15 @@ def compare_baselines(sample: list[Review], reference: dict[int, bool]) -> dict[
 
 def compare_reviewed_findings(
     sample: list[Review], reference: dict[int, bool], *,
-    include_duration: bool = True, include_eta: bool = True,
+    include_duration: bool = True, include_eta: bool = True, include_reported: bool = True,
 ) -> dict[str, object]:
     confirmed = set()
     pending = set()
     for review in sample:
-        findings = find_complaints(review.text, include_duration=include_duration, include_eta=include_eta)
+        findings = find_complaints(
+            review.text, include_duration=include_duration, include_eta=include_eta,
+            include_reported=include_reported,
+        )
         if any(not finding.needs_review for finding in findings):
             confirmed.add(review.review_id)
         elif findings:
@@ -175,6 +178,7 @@ def main() -> None:
     previous_rules = parser.add_mutually_exclusive_group()
     previous_rules.add_argument("--without-duration-rule", action="store_true", help="두 시간 규칙을 빼고 첫 조회 결과를 재현합니다.")
     previous_rules.add_argument("--without-eta-rule", action="store_true", help="안내 시간 비교를 빼고 직전 결과를 재현합니다.")
+    previous_rules.add_argument("--without-reported-delay", action="store_true", help="초과 시간을 직접 찾는 규칙을 빼고 비교합니다.")
     parser.add_argument("--db", type=Path, default=DB_PATH, help="24건 검수에 사용할 SQLite 파일")
     args = parser.parse_args()
     use_holdout = args.holdout or args.holdout_ids is not None
@@ -184,6 +188,8 @@ def main() -> None:
         parser.error("--without-duration-rule에는 검수 표본과 --human-labels가 필요합니다.")
     if args.without_eta_rule and not (use_holdout and args.human_labels):
         parser.error("--without-eta-rule에는 검수 표본과 --human-labels가 필요합니다.")
+    if args.without_reported_delay and not (use_holdout and args.human_labels):
+        parser.error("--without-reported-delay에는 검수 표본과 --human-labels가 필요합니다.")
     try:
         sample = load_holdout_sample(args.db, args.holdout_ids or HOLDOUT_IDS) if use_holdout else load_sample()
         if args.review_sheet:
@@ -209,6 +215,7 @@ def main() -> None:
         report["delivery_complaint_evidence_rules"] = compare_reviewed_findings(
             sample, reference, include_duration=not args.without_duration_rule,
             include_eta=not (args.without_eta_rule or args.without_duration_rule),
+            include_reported=not (args.without_reported_delay or args.without_eta_rule or args.without_duration_rule),
         )
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
