@@ -8,6 +8,10 @@ import pytest
 from korean_review_agent.prepare_db import DB_PATH
 from korean_review_agent.stats import get_review_stats
 
+requires_source_db = pytest.mark.skipif(
+    not DB_PATH.is_file(), reason="실제 리뷰 검산에는 prepare_db로 만든 원본 DB가 필요합니다.",
+)
+
 def load_reviews() -> pd.DataFrame:
     """검산용: DB의 reviews 표를 pandas로 불러오기."""
 
@@ -16,6 +20,7 @@ def load_reviews() -> pd.DataFrame:
     conn.close()
     return df 
 
+@requires_source_db
 def test_matches_pandas_calculation():
     """노트북 셀 35~36과 같은 조건(297729, 2022년, 배달)을 pandas로 계산해서 비교."""
     df = load_reviews()
@@ -36,6 +41,7 @@ def test_matches_pandas_calculation():
 
 
 
+@requires_source_db
 def test_exclude_event_removes_bias_free_zero():
     """이벤트 제외를 켜면 bias_free = 0인 리뷰가 빠져야 한다."""
 
