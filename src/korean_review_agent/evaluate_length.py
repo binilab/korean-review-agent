@@ -21,6 +21,8 @@ from korean_review_agent.evaluate_unicode import (
 CONDITIONS = ("original", "escaped", "padded")
 PAD_LINE = "-" * 8
 MAX_TOKEN_GAP = 3
+# --no-think로 실행하면 False가 되어 생각 단계를 끈다. 기본값은 모델 설정을 그대로 쓴다.
+THINK = None
 
 
 def ollama(endpoint: str, payload=None):
@@ -40,13 +42,17 @@ def padded_prompt(review: str, lines: int) -> str:
 
 
 def generate(model: str, prompt: str, num_predict: int) -> dict:
-    return ollama("generate", {
+    payload = {
         "model": model,
         "prompt": prompt,
         "stream": False,
         "format": SCHEMA,
         "options": {**OPTIONS, "num_predict": num_predict},
-    })
+    }
+    # 생각 단계를 먼저 출력하는 모델은 짧은 출력 한도 안에 판정이 나오지 않아 끈다.
+    if THINK is not None:
+        payload["think"] = THINK
+    return ollama("generate", payload)
 
 
 def count_tokens(model: str, prompt: str) -> int:
@@ -77,6 +83,8 @@ def match_length(model: str, review: str, target: int) -> tuple[str, int, int]:
 
 def judge(model: str, prompt: str) -> dict[str, int]:
     output = generate(model, prompt, OPTIONS["num_predict"])
+    if not output["response"].strip():
+        raise ValueError("모델이 빈 응답을 돌려줬습니다. 생각 단계를 쓰는 모델이면 --no-think로 실행하세요.")
     label = json.loads(output["response"])["label"]
     if not output["done"] or type(label) is not int or label not in (0, 1):
         raise ValueError(f"모델 판정이 0 또는 1로 완료되지 않았습니다: {output['response']}")
@@ -126,6 +134,7 @@ def evaluate(model_name: str) -> dict:
         "model_digest": model["digest"],
         "ollama_version": ollama("version")["version"],
         "options": OPTIONS,
+        "think": THINK,
         "pad_line": PAD_LINE,
         "label_sheet_sha256": hashlib.sha256(LABELS.read_bytes()).hexdigest(),
         "comparison": comparison,
@@ -136,7 +145,10 @@ def evaluate(model_name: str) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="qwen2.5:3b")
+    parser.add_argument("--no-think", action="store_true", help="생각 단계를 끄고 판정만 받는다")
     args = parser.parse_args()
+    global THINK
+    THINK = False if args.no_think else None
     try:
         results = evaluate(args.model)
     except (OSError, ValueError, KeyError) as error:
