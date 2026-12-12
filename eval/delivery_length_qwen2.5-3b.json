@@ -1,0 +1,462 @@
+{
+  "sample_count": 24,
+  "human_positive_count": 9,
+  "model": "qwen2.5:3b",
+  "model_digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+  "ollama_version": "0.40.21",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 32
+  },
+  "pad_line": "--------",
+  "label_sheet_sha256": "f0388e548fd3ae1f85f582c93f2f1d7b7a19477f7c1ee42040ab4aa09dd55627",
+  "comparison": {
+    "original": {
+      "flagged_count": 9,
+      "agreement_count": 22,
+      "missing_positive_ids": [
+        56195
+      ],
+      "extra_positive_ids": [
+        12387
+      ]
+    },
+    "escaped": {
+      "flagged_count": 0,
+      "agreement_count": 15,
+      "missing_positive_ids": [
+        38620,
+        39725,
+        44960,
+        56195,
+        91283,
+        101230,
+        101478,
+        105194,
+        105645
+      ],
+      "extra_positive_ids": []
+    },
+    "padded": {
+      "flagged_count": 7,
+      "agreement_count": 22,
+      "missing_positive_ids": [
+        44960,
+        56195
+      ],
+      "extra_positive_ids": []
+    }
+  },
+  "predictions": [
+    {
+      "review_id": 25129,
+      "human": 0,
+      "pad_lines": 218,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 304
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 522
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 522
+      }
+    },
+    {
+      "review_id": 44960,
+      "human": 1,
+      "pad_lines": 171,
+      "original": {
+        "label": 1,
+        "prompt_tokens": 288
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 459
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 459
+      }
+    },
+    {
+      "review_id": 105194,
+      "human": 1,
+      "pad_lines": 464,
+      "original": {
+        "label": 1,
+        "prompt_tokens": 378
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 842
+      },
+      "padded": {
+        "label": 1,
+        "prompt_tokens": 842
+      }
+    },
+    {
+      "review_id": 39725,
+      "human": 1,
+      "pad_lines": 368,
+      "original": {
+        "label": 1,
+        "prompt_tokens": 343
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 711
+      },
+      "padded": {
+        "label": 1,
+        "prompt_tokens": 711
+      }
+    },
+    {
+      "review_id": 56195,
+      "human": 1,
+      "pad_lines": 186,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 287
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 473
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 473
+      }
+    },
+    {
+      "review_id": 38620,
+      "human": 1,
+      "pad_lines": 713,
+      "original": {
+        "label": 1,
+        "prompt_tokens": 430
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 1143
+      },
+      "padded": {
+        "label": 1,
+        "prompt_tokens": 1143
+      }
+    },
+    {
+      "review_id": 91283,
+      "human": 1,
+      "pad_lines": 798,
+      "original": {
+        "label": 1,
+        "prompt_tokens": 481
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 1279
+      },
+      "padded": {
+        "label": 1,
+        "prompt_tokens": 1279
+      }
+    },
+    {
+      "review_id": 101478,
+      "human": 1,
+      "pad_lines": 138,
+      "original": {
+        "label": 1,
+        "prompt_tokens": 277
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 415
+      },
+      "padded": {
+        "label": 1,
+        "prompt_tokens": 415
+      }
+    },
+    {
+      "review_id": 12387,
+      "human": 0,
+      "pad_lines": 605,
+      "original": {
+        "label": 1,
+        "prompt_tokens": 390
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 995
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 995
+      }
+    },
+    {
+      "review_id": 26608,
+      "human": 0,
+      "pad_lines": 374,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 351
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 725
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 725
+      }
+    },
+    {
+      "review_id": 119683,
+      "human": 0,
+      "pad_lines": 111,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 276
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 387
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 387
+      }
+    },
+    {
+      "review_id": 23405,
+      "human": 0,
+      "pad_lines": 32,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 248
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 280
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 280
+      }
+    },
+    {
+      "review_id": 45714,
+      "human": 0,
+      "pad_lines": 257,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 328
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 585
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 585
+      }
+    },
+    {
+      "review_id": 33986,
+      "human": 0,
+      "pad_lines": 63,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 261
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 324
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 324
+      }
+    },
+    {
+      "review_id": 75694,
+      "human": 0,
+      "pad_lines": 216,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 310
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 526
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 526
+      }
+    },
+    {
+      "review_id": 105645,
+      "human": 1,
+      "pad_lines": 344,
+      "original": {
+        "label": 1,
+        "prompt_tokens": 342
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 686
+      },
+      "padded": {
+        "label": 1,
+        "prompt_tokens": 686
+      }
+    },
+    {
+      "review_id": 14983,
+      "human": 0,
+      "pad_lines": 18,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 240
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 258
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 258
+      }
+    },
+    {
+      "review_id": 21577,
+      "human": 0,
+      "pad_lines": 31,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 249
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 280
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 280
+      }
+    },
+    {
+      "review_id": 101230,
+      "human": 1,
+      "pad_lines": 403,
+      "original": {
+        "label": 1,
+        "prompt_tokens": 353
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 756
+      },
+      "padded": {
+        "label": 1,
+        "prompt_tokens": 756
+      }
+    },
+    {
+      "review_id": 52809,
+      "human": 0,
+      "pad_lines": 194,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 310
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 504
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 504
+      }
+    },
+    {
+      "review_id": 60167,
+      "human": 0,
+      "pad_lines": 69,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 258
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 327
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 327
+      }
+    },
+    {
+      "review_id": 93028,
+      "human": 0,
+      "pad_lines": 35,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 249
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 284
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 284
+      }
+    },
+    {
+      "review_id": 39178,
+      "human": 0,
+      "pad_lines": 90,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 281
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 371
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 371
+      }
+    },
+    {
+      "review_id": 74862,
+      "human": 0,
+      "pad_lines": 164,
+      "original": {
+        "label": 0,
+        "prompt_tokens": 291
+      },
+      "escaped": {
+        "label": 0,
+        "prompt_tokens": 455
+      },
+      "padded": {
+        "label": 0,
+        "prompt_tokens": 455
+      }
+    }
+  ]
+}
