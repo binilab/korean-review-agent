@@ -108,3 +108,15 @@ def test_reviewed_labels_count_ai_and_user_decisions_separately(tmp_path) -> Non
 
     assert labels == {1: True, 2: False}
     assert counts == {"ai_source_review": 1, "user_decision": 1}
+
+
+def test_length_control_only_adds_lines_before_the_original_prompt() -> None:
+    from korean_review_agent.evaluate_length import PAD_LINE, padded_prompt
+
+    review = '배달이 "늦어요"'
+    original = make_prompt(review, escape_hangul=False)
+
+    assert padded_prompt(review, 0) == original
+    padded = padded_prompt(review, 3)
+    assert padded.endswith(original)
+    assert padded.removesuffix(original) == "\n".join([PAD_LINE] * 3) + "\n\n"
